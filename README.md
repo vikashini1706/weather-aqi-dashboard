@@ -1,2 +1,15 @@
-# weather-aqi-dashboard
-Live Weather &amp; Air Quality Dashboard built with HTML, CSS, and JavaScript using Open-Meteo REST APIs, async/await, and parallel Promise.all fetching.
+# Live Weather & Air Quality Dashboard
+
+A real-time weather and air quality dashboard built with HTML, CSS, and JavaScript using the Open-Meteo REST APIs.
+
+## Features
+- Search any city worldwide using the Open-Meteo Geocoding API
+- Parallel fetching of Weather & Air Quality data with `async/await` and `Promise.all`
+- Live Temperature, Feels Like, Humidity, Wind Speed, PM2.5, and color-coded US AQI status
+- Graceful loading state and error handling
+
+## Tech Stack
+- HTML5, CSS3 (Grid & Flexbox), JavaScript (`fetch`, `async/await`, `Promise.all`, JSON parsing)
+
+## Output
+![Live Weather & AQI Dashboard](output.png)
