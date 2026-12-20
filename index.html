@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Weather & Air Quality Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 28px 16px; min-height: 100vh; }
+    .container { max-width: 820px; margin: auto; }
+    h1 { text-align: center; color: #38bdf8; margin-bottom: 6px; }
+    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; }
+
+    .search-box { display: flex; gap: 10px; margin-bottom: 20px; }
+    input { flex: 1; padding: 12px 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 1rem; }
+    button { padding: 12px 20px; border-radius: 10px; border: none; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
+    button:hover { opacity: 0.9; }
+
+    .error { background: #7f1d1d; border: 1px solid #ef4444; color: #fecaca; padding: 12px; border-radius: 10px; margin-bottom: 16px; display: none; text-align: center; }
+    .loading { text-align: center; color: #38bdf8; margin: 20px 0; display: none; }
+
+    .hero-card { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #334155; border-radius: 14px; padding: 24px; text-align: center; margin-bottom: 18px; }
+    .city-name { font-size: 1.5rem; font-weight: 700; color: #f8fafc; }
+    .temp { font-size: 3.5rem; font-weight: 700; color: #38bdf8; margin: 8px 0; }
+    .condition { color: #cbd5e1; font-size: 1.05rem; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+    .label { color: #94a3b8; font-size: 0.85rem; }
+    .value { font-size: 1.5rem; font-weight: 700; margin-top: 6px; color: #f8fafc; }
+
+    .aqi-badge { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌤️ Live Weather & Air Quality Dashboard</h1>
+    <p class="subtitle">Real-time weather and AQI powered by Open-Meteo REST APIs</p>
+
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Enter city name (e.g., Coimbatore, Chennai, Bengaluru)" value="Coimbatore" />
+      <button onclick="fetchDashboard()">Search</button>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+    <div id="loadingBox" class="loading">Fetching live weather & air quality data...</div>
+
+    <div id="dashboard" style="display: none;">
+      <div class="hero-card">
+        <div class="city-name" id="cityName">--</div>
+        <div class="temp" id="tempValue">--°C</div>
+        <div class="condition" id="conditionText">--</div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="label">Feels Like</div>
+          <div class="value" id="feelsLike">--°C</div>
+        </div>
+        <div class="card">
+          <div class="label">Humidity</div>
+          <div class="value" id="humidity">--%</div>
+        </div>
+        <div class="card">
+          <div class="label">Wind Speed</div>
+          <div class="value" id="wind">-- km/h</div>
+        </div>
+        <div class="card">
+          <div class="label">PM2.5 (µg/m³)</div>
+          <div class="value" id="pm25">--</div>
+        </div>
+      </div>
+
+      <div class="card" style="text-align: center;">
+        <div class="label">US Air Quality Index (AQI)</div>
+        <div class="value" id="aqiValue" style="font-size: 2.2rem;">--</div>
+        <div id="aqiBadge" class="aqi-badge">--</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const weatherCodes = {
+      0: 'Clear Sky', 1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
+      45: 'Foggy', 48: 'Rime Fog', 51: 'Light Drizzle', 61: 'Light Rain',
+      63: 'Moderate Rain', 65: 'Heavy Rain', 71: 'Snowfall', 80: 'Rain Showers',
+      95: 'Thunderstorm'
+    };
+
+    function getAqiInfo(aqi) {
+      if (aqi <= 50) return { label: 'Good', color: '#4ade80' };
+      if (aqi <= 100) return { label: 'Moderate', color: '#facc15' };
+      if (aqi <= 150) return { label: 'Unhealthy for Sensitive', color: '#fb923c' };
+      if (aqi <= 200) return { label: 'Unhealthy', color: '#f87171' };
+      return { label: 'Very Unhealthy', color: '#c084fc' };
+    }
+
+    async function fetchDashboard() {
+      const city = document.getElementById('cityInput').value.trim();
+      const errorBox = document.getElementById('errorBox');
+      const loadingBox = document.getElementById('loadingBox');
+      const dashboard = document.getElementById('dashboard');
+
+      if (!city) return;
+      errorBox.style.display = 'none';
+      dashboard.style.display = 'none';
+      loadingBox.style.display = 'block';
+
+      try {
+        // 1. Geocoding API: Convert city name -> latitude & longitude
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+        const geoData = await geoRes.json();
+        if (!geoData.results || geoData.results.length === 0) {
+          throw new Error('City not found. Please try another city name.');
+        }
+
+        const place = geoData.results[0];
+        const { latitude, longitude, name, country } = place;
+
+        // 2. Fetch Weather & Air Quality APIs in parallel
+        const [weatherRes, aqiRes] = await Promise.all([
+          fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m`),
+          fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,pm2_5`)
+        ]);
+
+        const weatherData = await weatherRes.json();
+        const aqiData = await aqiRes.json();
+
+        const w = weatherData.current;
+        const a = aqiData.current;
+
+        document.getElementById('cityName').textContent = `${name}, ${country}`;
+        document.getElementById('tempValue').textContent = `${Math.round(w.temperature_2m)}°C`;
+        document.getElementById('conditionText').textContent = weatherCodes[w.weather_code] || 'Current Conditions';
+        document.getElementById('feelsLike').textContent = `${Math.round(w.apparent_temperature)}°C`;
+        document.getElementById('humidity').textContent = `${w.relative_humidity_2m}%`;
+        document.getElementById('wind').textContent = `${w.wind_speed_10m} km/h`;
+        document.getElementById('pm25').textContent = `${a.pm2_5 ?? '--'}`;
+
+        const aqiVal = a.us_aqi ?? 0;
+        const aqiInfo = getAqiInfo(aqiVal);
+        document.getElementById('aqiValue').textContent = aqiVal;
+        const badge = document.getElementById('aqiBadge');
+        badge.textContent = aqiInfo.label;
+        badge.style.background = aqiInfo.color;
+
+        dashboard.style.display = 'block';
+      } catch (err) {
+        errorBox.textContent = err.message || 'Failed to load data. Check your internet connection.';
+        errorBox.style.display = 'block';
+      } finally {
+        loadingBox.style.display = 'none';
+      }
+    }
+
+    document.getElementById('cityInput').addEventListener('keypress', e => {
+      if (e.key === 'Enter') fetchDashboard();
+    });
+
+    fetchDashboard();
+  </script>
+</body>
+</html>
