@@ -11,5 +11,10 @@ A real-time weather and air quality dashboard built with HTML, CSS, and JavaScri
 ## Tech Stack
 - HTML5, CSS3 (Grid & Flexbox), JavaScript (`fetch`, `async/await`, `Promise.all`, JSON parsing)
 
-## Output
-![Live Weather & AQI Dashboard](output.png)
+## Output Screenshots
+
+### Output 1
+![Live Weather & AQI Dashboard 1](output1.png)
+
+### Output 2
+![Live Weather & AQI Dashboard 2](output2.png)
